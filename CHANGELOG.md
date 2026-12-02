@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Updated Laravel from 12.70.0 to 12.75.0, along with 33 related PHP packages (Guzzle 7.17, Carbon 3.15, Symfony 7.4 components, `league/uri`, `phpdotenv` and others). This replaces Dependabot PR #33, whose lock file was out of date and would have downgraded the Symfony packages updated in #34 and #35
+- Email addresses longer than 254 characters are now rejected, because the updated email validator (`egulias/email-validator` 4.0.5) enforces the RFC 5321 limit. Such addresses were never deliverable. A unit test that used a 255-character address now uses a 254-character one
+
+### Security
+- Laravel 12.70.1 (included in this update) fixes a way for escaping to bypass a protection (laravel/framework#62027)
+- `symfony/filesystem` 7.4.25 fixes CVE-2026-135803: a path with any prefix before `://` was treated as a root, so it could escape its base directory. The AWS SDK uses this package
+- `symfony/yaml` 7.4.25 fixes CVE-2026-123792: a crafted YAML document could take exponential time to parse. Only the development tool Laravel Sail uses this package
+- `composer audit` now reports no advisories
+
 ## [1.3.0] - 2026-11-01
 
 ### Added

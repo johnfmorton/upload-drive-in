@@ -279,7 +279,7 @@ class ValidationRulesTest extends TestCase
             // Exactly at limits
             [
                 'name' => str_repeat('a', 255),
-                'email' => str_repeat('a', 243) . '@example.com', // 255 total
+                'email' => str_repeat('a', 242) . '@example.com', // 254 total, the RFC 5321 maximum
                 'action' => 'create',
             ],
             // Unicode characters
