@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Tailwind CSS (`tailwindcss`, `@tailwindcss/vite`, `@tailwindcss/postcss`) is pinned to `~4.1.18`. Tailwind 4.2 and later need Node 20+, and the DDEV environment runs Node 18. The main CSS bundle grows by 472 bytes (0.3%)
-- The `minimatch` and `glob` overrides in `package.json` now require the patched versions (`^11.0.10`, `^14.0.7`). These `minimatch` versions require Node 20+, so npm prints an engine warning under Node 18; Jest still passes (174/174)
+- The `minimatch` and `glob` overrides in `package.json` now require the patched versions (`^11.0.10`, `^14.0.7`)
+- The DDEV environment now uses Node 22 instead of Node 18, which reached end of life in April 2025. This clears the npm engine warnings from the patched `minimatch` and its dependencies
 
 ## [1.3.1] - 2026-12-03
 
