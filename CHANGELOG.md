@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.1] - 2026-12-03
 
 ### Changed
 - Updated Laravel from 12.70.0 to 12.75.0, along with 33 related PHP packages (Guzzle 7.17, Carbon 3.15, Symfony 7.4 components, `league/uri`, `phpdotenv` and others). This replaces Dependabot PR #33, whose lock file was out of date and would have downgraded the Symfony packages updated in #34 and #35
@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `symfony/filesystem` 7.4.25 fixes CVE-2026-135803: a path with any prefix before `://` was treated as a root, so it could escape its base directory. The AWS SDK uses this package
 - `symfony/yaml` 7.4.25 fixes CVE-2026-123792: a crafted YAML document could take exponential time to parse. Only the development tool Laravel Sail uses this package
 - `composer audit` now reports no advisories
+
+[1.3.1]: https://github.com/johnfmorton/upload-drive-in/releases/tag/v1.3.1
 
 ## [1.3.0] - 2026-11-01
 
