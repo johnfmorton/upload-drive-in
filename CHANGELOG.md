@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Resolved all 21 open npm Dependabot alerts in build and test tooling; `npm audit` now reports no vulnerabilities. None of these packages ship to users
+  - `tar` (16 high, 1 medium; extraction escapes and parser issues) is removed: Tailwind 4.1.18's `@tailwindcss/oxide` no longer depends on it
+  - `cross-spawn` 7.0.6 → 7.1.2 fixes a critical command injection that only affects Windows (used by Jest)
+  - `minimatch` 11.0.3 → 11.0.10 and `glob` 14.0.3 → 14.0.7 fix a quadratic pattern compile, an `escape()` mismatch and a missing brace-expansion limit (used by Jest)
+
+### Changed
+- Tailwind CSS (`tailwindcss`, `@tailwindcss/vite`, `@tailwindcss/postcss`) is pinned to `~4.1.18`. Tailwind 4.2 and later need Node 20+, and the DDEV environment runs Node 18. The main CSS bundle grows by 472 bytes (0.3%)
+- The `minimatch` and `glob` overrides in `package.json` now require the patched versions (`^11.0.10`, `^14.0.7`). These `minimatch` versions require Node 20+, so npm prints an engine warning under Node 18; Jest still passes (174/174)
+
 ## [1.3.1] - 2026-12-03
 
 ### Changed
