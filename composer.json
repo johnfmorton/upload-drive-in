@@ -18,7 +18,7 @@
         "laravel/ui": "^4.6",
         "maennchen/zipstream-php": "^3.2",
         "pion/laravel-chunk-upload": "^1.5",
-        "predis/predis": "^2.3",
+        "predis/predis": "^3.9",
         "simplesoftwareio/simple-qrcode": "^4.2",
         "spatie/color": "^1.8",
         "upload-drive-in/laravel-admin-2fa": "dev-main"
