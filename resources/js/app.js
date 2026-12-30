@@ -31,6 +31,11 @@ Alpine.start();
 
 // --- Dropzone Initialization ---
 import Dropzone from "dropzone";
+import {
+    clearUploadErrors,
+    showUploadError,
+    skipRetriesForRejectedFiles,
+} from "./upload-errors";
 
 // Prevent Dropzone from automatically discovering elements
 Dropzone.autoDiscover = false;
@@ -151,13 +156,7 @@ if (dropzoneElement && messageForm && messageInput && fileIdsInput) {
 
                 const errorDisplay = document.getElementById("upload-errors");
                 if (errorDisplay) {
-                    // Handle both string and object error messages
-                    const errorMessage =
-                        typeof message === "object"
-                            ? message.error || JSON.stringify(message)
-                            : message;
-                    errorDisplay.innerHTML += `<p class="text-red-500">Error uploading ${file.name}: ${errorMessage}</p>`;
-                    errorDisplay.classList.remove("hidden");
+                    showUploadError(errorDisplay, file.name, message);
                 }
             },
             complete: function (file) {
@@ -174,6 +173,8 @@ if (dropzoneElement && messageForm && messageInput && fileIdsInput) {
             //     // This might be a better place to enable the submit button if autoProcessQueue is true
             // }
         });
+
+        skipRetriesForRejectedFiles(myDropzone);
 
         // --- Progress tracking functions ---
         function showProgressOverlay() {
@@ -423,6 +424,10 @@ if (dropzoneElement && messageForm && messageInput && fileIdsInput) {
 
                 // Show progress overlay and clear any previous progress
                 clearProgressDisplay();
+                const errorDisplay = document.getElementById("upload-errors");
+                if (errorDisplay) {
+                    clearUploadErrors(errorDisplay);
+                }
                 showProgressOverlay();
                 setUploadInProgress(true);
 
@@ -561,6 +566,7 @@ if (dropzoneElement && messageForm && messageInput && fileIdsInput) {
                         // Re-enable button regardless of association outcome, allowing retry if needed
                         submitButton.disabled = false;
                         submitButton.textContent = "Upload and Send Message";
+                        hideProgressOverlay();
                         setUploadInProgress(false);
                     });
             } else if (successfulFileIds.length > 0 && !message) {
@@ -670,6 +676,7 @@ if (dropzoneElement && messageForm && messageInput && fileIdsInput) {
                         // Re-enable button and reset text, regardless of API call outcome
                         submitButton.disabled = false;
                         submitButton.textContent = "Upload and Send Message";
+                        hideProgressOverlay();
                         setUploadInProgress(false);
 
                         // Check for rejected files AFTER attempting batch complete
@@ -689,6 +696,10 @@ if (dropzoneElement && messageForm && messageInput && fileIdsInput) {
                 console.log(
                     "Queue finished, but no successful uploads or handling other cases."
                 ); // <-- LOG: Other conditions
+                // Close the progress window so the errors behind it can be read
+                hideProgressOverlay();
+                setUploadInProgress(false);
+
                 // Re-enable button if there were no successful uploads to process
                 if (successfulFileIds.length === 0) {
                     submitButton.disabled = false;

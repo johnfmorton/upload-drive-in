@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `cross-spawn` 7.0.6 → 7.1.2 fixes a critical command injection that only affects Windows (used by Jest)
   - `minimatch` 11.0.3 → 11.0.31 and `glob` 14.0.3 → 14.0.7 fix a quadratic pattern compile, an `escape()` mismatch and a missing brace-expansion limit (used by Jest)
 
+### Fixed
+- PDFs, EPUBs, ZIP files and Office documents (DOCX, XLSX, PPTX and the older DOC, XLS, PPT) can be uploaded again. Since March 2026 the upload security check rejected them all because of their file signature. Programs and scripts are still blocked. These files are only scanned for malware when ClamAV is enabled (`CLAMAV_ENABLED`)
+- When every file in an upload fails, the progress window now closes and the reason is shown, instead of staying on "Uploading 1 of 1 files…"
+- `favicon.ico` has smooth edges again, so the icon no longer looks bold on pages that fall back to it (such as the 2FA and 404 pages)
+- A file the server rejects is no longer sent again three times. Network errors, server errors and rate limits are still retried
+
+### Added
+- Uploads rejected by the security check are now logged with the reason
+- The email that tells an admin or employee about new uploads now warns that the files were not scanned for viruses when ClamAV is turned off
+
 ### Changed
 - `predis/predis` is now `^3.9` (was `^2.3`), because no 2.x release fixes its advisories. Only installs that use Redis with `REDIS_CLIENT=predis` are affected
 - Tailwind CSS (`tailwindcss`, `@tailwindcss/vite`, `@tailwindcss/postcss`) is pinned to `~4.1.18`. Tailwind 4.2 and later need Node 20+, and the DDEV environment runs Node 18. The main CSS bundle grows by 472 bytes (0.3%)

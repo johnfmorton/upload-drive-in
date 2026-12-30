@@ -57,6 +57,7 @@ class AdminBatchUploadNotification extends Mailable
                 'fileUploads' => $this->fileUploads, // Pass the whole collection
                 'userName' => $this->user->name,
                 'userEmail' => $this->user->email,
+                'virusScanEnabled' => (bool) config('filesecurity.clamav.enabled'),
             ],
         );
     }

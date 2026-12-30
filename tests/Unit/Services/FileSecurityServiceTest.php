@@ -6,6 +6,7 @@ use App\Models\FileUpload;
 use App\Services\FileSecurityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -276,5 +277,65 @@ class FileSecurityServiceTest extends TestCase
             ->filter(fn($v) => $v['type'] === 'suspicious_content');
 
         $this->assertTrue($contentViolations->isEmpty());
+    }
+
+    /** @test */
+    public function it_accepts_documents_and_archives()
+    {
+        $files = [
+            'book.epub' => $this->zipContent(['mimetype' => 'application/epub+zip', 'a.xhtml' => '<html/>']),
+            'files.zip' => $this->zipContent(['notes.txt' => 'hello']),
+            'letter.docx' => $this->zipContent(['[Content_Types].xml' => '<Types/>', 'word/document.xml' => '<w/>']),
+            'report.pdf' => "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF",
+            'old.doc' => hex2bin('D0CF11E0A1B11AE1').str_repeat("\0", 600),
+        ];
+
+        foreach ($files as $name => $content) {
+            $this->assertSame([], $this->fileSecurityService->validateFileUpload($this->realFile($name, $content)), $name);
+        }
+    }
+
+    /** @test */
+    public function it_blocks_and_logs_a_windows_program_with_a_document_extension()
+    {
+        Log::spy();
+
+        $violations = $this->fileSecurityService->validateFileUpload(
+            $this->realFile('report.pdf', "MZ\x90\x00".str_repeat("\0", 200))
+        );
+
+        $this->assertSame('File type is not allowed: Windows program', $violations[0]['message']);
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn ($message, $context) => $message === 'Upload rejected by security checks'
+                && $context['original_name'] === 'report.pdf'
+                && str_contains($context['violations'][0], 'suspicious_signature')
+        );
+    }
+
+    /**
+     * UploadedFile::fake() guesses the MIME type from the name, so use a real file.
+     */
+    private function realFile(string $name, string $content): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'upload');
+        file_put_contents($path, $content);
+        $this->beforeApplicationDestroyed(fn () => @unlink($path));
+
+        return new UploadedFile($path, $name, null, null, true);
+    }
+
+    private function zipContent(array $entries): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'zip');
+        $zip = new \ZipArchive;
+        $zip->open($path, \ZipArchive::OVERWRITE);
+        foreach ($entries as $name => $content) {
+            $zip->addFromString($name, $content);
+        }
+        $zip->close();
+        $content = file_get_contents($path);
+        unlink($path);
+
+        return $content;
     }
 }
