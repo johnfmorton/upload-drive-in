@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A file the server rejects is no longer sent again three times. Network errors, server errors and rate limits are still retried
 
 ### Added
+- Uploads of Office files with macros are refused, including older DOC and XLS files and macro files renamed to `.docx` or `.xlsx`. The message asks for a copy without macros
+- ZIP files that contain a program or script are refused, using the same list of file types that can't be uploaded on their own. EPUBs may contain JavaScript. ZIPs inside ZIPs are not opened
+- Windows shortcuts and more script types (`.lnk`, `.hta`, `.wsf`, `.vbe`, `.jse`) can no longer be uploaded
 - Uploads rejected by the security check are now logged with the reason
 - The email that tells an admin or employee about new uploads now warns that the files were not scanned for viruses when ClamAV is turned off
 

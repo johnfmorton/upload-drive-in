@@ -312,6 +312,72 @@ class FileSecurityServiceTest extends TestCase
         );
     }
 
+    /** @test */
+    public function it_blocks_office_files_with_macros()
+    {
+        $withMacro = $this->zipContent(['[Content_Types].xml' => '<Types/>', 'word/vbaProject.bin' => 'x']);
+        $macroStream = mb_convert_encoding('_VBA_PROJECT', 'UTF-16LE');
+        $ole = hex2bin('D0CF11E0A1B11AE1');
+
+        $files = [
+            'plain.docm' => $this->zipContent(['word/document.xml' => '<w/>']),
+            'renamed.docx' => $withMacro,
+            'old.xls' => $ole.str_repeat("\0", 600).$macroStream,
+            // The stream name is split between two 1MB reads
+            'big.doc' => $ole.str_repeat("\0", 1024 * 1024 - 8 - 10).$macroStream.'end',
+            'zipped.zip' => $this->zipContent(['reports/budget.XLSM' => 'x']),
+        ];
+
+        foreach ($files as $name => $content) {
+            $this->assertContains('office_macro', $this->violationTypes($name, $content), $name);
+        }
+    }
+
+    /** @test */
+    public function it_blocks_zips_that_contain_programs()
+    {
+        foreach ([
+            'setup.exe', 'docs/Invoice.PDF.EXE', 'setup.exe.', 'a\\b\\run.bat', 'script.js',
+            'Tool.app/Contents/MacOS/Tool', 'shortcut.lnk',
+        ] as $entry) {
+            $content = $this->zipContent(['readme.txt' => 'hi', $entry => 'x']);
+
+            $this->assertContains('dangerous_archive_content', $this->violationTypes('files.zip', $content), $entry);
+        }
+    }
+
+    /** @test */
+    public function it_names_the_file_to_remove_from_a_zip()
+    {
+        $file = $this->realFile('files.zip', $this->zipContent(['tools/setup.exe' => 'x']));
+
+        $this->assertStringContainsString("Remove 'setup.exe'", $this->fileSecurityService->validateFileUpload($file)[0]['message']);
+    }
+
+    /** @test */
+    public function it_blocks_damaged_zips()
+    {
+        $content = substr($this->zipContent(['setup.exe' => str_repeat('x', 500)]), 0, 40);
+
+        $this->assertContains('unreadable_archive', $this->violationTypes('files.zip', $content));
+
+        // PHP can't open a ZIP with junk in front of it, but some unzip tools can
+        $prefixed = 'junk'.$this->zipContent(['setup.exe' => 'x']);
+        $this->assertContains('unreadable_archive', $this->violationTypes('files.zip', $prefixed));
+    }
+
+    /** @test */
+    public function it_allows_javascript_in_epubs_and_ordinary_names_in_zips()
+    {
+        $this->assertSame([], $this->violationTypes('book.epub', $this->zipContent(['mimetype' => 'application/epub+zip', 'js/page.js' => 'x'])));
+        $this->assertSame([], $this->violationTypes('files.zip', $this->zipContent(['my.application/notes.txt' => 'x', 'exe' => 'x', 'photo.jpg' => 'x'])));
+    }
+
+    private function violationTypes(string $name, string $content): array
+    {
+        return array_column($this->fileSecurityService->validateFileUpload($this->realFile($name, $content)), 'type');
+    }
+
     /**
      * UploadedFile::fake() guesses the MIME type from the name, so use a real file.
      */
