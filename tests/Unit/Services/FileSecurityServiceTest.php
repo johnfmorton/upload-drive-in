@@ -323,6 +323,7 @@ class FileSecurityServiceTest extends TestCase
             'plain.docm' => $this->zipContent(['word/document.xml' => '<w/>']),
             'renamed.docx' => $withMacro,
             'renamed-part.docx' => $this->zipContent(['[Content_Types].xml' => '<Override PartName="/word/x.bin" ContentType="application/vnd.ms-office.vbaProject"/>', 'word/x.bin' => 'x']),
+            'encoded.docx' => $this->zipContent(['[Content_Types].xml' => '<Override ContentType="application/vnd.ms-office.vba&#80;ro&#x6A;ect"/>']),
             'excel4.xlsx' => $this->zipContent(['[Content_Types].xml' => mb_convert_encoding('<Override ContentType="application/vnd.ms-excel.macrosheet+xml"/>', 'UTF-16'), 'xl/a.xml' => 'x']),
             'old.xls' => $ole.str_repeat("\0", 600).$macroStream,
             // The stream name is split between two 1MB reads
@@ -364,6 +365,14 @@ class FileSecurityServiceTest extends TestCase
         $this->assertContains('unreadable_archive', $this->violationTypes('files.zip', $content));
 
         $this->assertContains('unreadable_archive', $this->violationTypes('letter.docx', $this->zipContent(['word/document.xml' => '<w/>'])));
+
+        foreach ([
+            ['[Content_Types].xml' => '<Types/>', '[content_types].XML' => '<Types/>'],
+            ['[Content_Types].xml' => '<!DOCTYPE t [<!ENTITY a "vba">]><Types/>'],
+            ['[Content_Types].xml' => ''],
+        ] as $entries) {
+            $this->assertContains('unreadable_archive', $this->violationTypes('letter.docx', $this->zipContent($entries)));
+        }
 
         // PHP can't open a ZIP with junk in front of it, but some unzip tools can
         $prefixed = 'junk'.$this->zipContent(['setup.exe' => 'x']);

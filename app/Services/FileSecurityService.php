@@ -296,18 +296,34 @@ class FileSecurityService
     private function inspectOfficeContentTypes(\ZipArchive $zip, string $extension): ?array
     {
         $maxSize = 5 * 1024 * 1024;
-        $index = $zip->locateName('[Content_Types].xml', \ZipArchive::FL_NOCASE);
-        $stat = $index === false ? false : $zip->statIndex($index);
-        $contentTypes = $stat && $stat['size'] <= $maxSize ? $zip->getFromIndex($index, $maxSize) : false;
-
-        if ($contentTypes === false) {
-            $isOffice = $index !== false || in_array($extension, ['docx', 'xlsx', 'pptx', 'xlsb']);
-
-            return $isOffice ? $this->unreadableViolation() : null;
+        $indexes = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = ltrim(str_replace('\\', '/', (string) $zip->getNameIndex($i)), '/');
+            if (strcasecmp($name, '[Content_Types].xml') === 0) {
+                $indexes[] = $i;
+            }
         }
 
+        if ($indexes === []) {
+            return in_array($extension, ['docx', 'xlsx', 'pptx', 'xlsb']) ? $this->unreadableViolation() : null;
+        }
+
+        // With two lists, Office might read a different one than we do
+        $stat = count($indexes) === 1 ? $zip->statIndex($indexes[0]) : false;
+        $contentTypes = $stat && $stat['size'] <= $maxSize ? $zip->getFromIndex($indexes[0], $maxSize) : false;
+
         // Removing null bytes makes this work for UTF-16 files too
-        return preg_match('/macroEnabled|vbaProject|macrosheet/i', str_replace("\0", '', $contentTypes))
+        $contentTypes = str_replace("\0", '', (string) $contentTypes);
+
+        // A DOCTYPE could define entities that hide the text we look for
+        if ($contentTypes === '' || stripos($contentTypes, '<!DOCTYPE') !== false) {
+            return $this->unreadableViolation();
+        }
+
+        // Decode references such as vba&#80;roject
+        $contentTypes = html_entity_decode($contentTypes, ENT_QUOTES | ENT_XML1, 'UTF-8');
+
+        return preg_match('/macroEnabled|vbaProject|macrosheet/i', $contentTypes)
             ? $this->macroViolation()
             : null;
     }
