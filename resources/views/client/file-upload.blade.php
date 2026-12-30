@@ -69,7 +69,7 @@
                     <input type="hidden" name="file_upload_ids" id="file_upload_ids" value="[]">
 
                     {{-- Area to display upload errors --}}
-                    <div id="upload-errors" class="hidden mt-4"></div>
+                    <div id="upload-errors" role="alert" class="hidden mt-4"></div>
 
                     {{-- Upload Progress Overlay --}}
                     <div id="upload-progress-overlay" class="hidden fixed inset-0 bg-warm-900/40 backdrop-blur-sm z-50 items-center justify-center">

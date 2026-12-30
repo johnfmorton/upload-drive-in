@@ -30,14 +30,14 @@ class FileSecurityService
     ];
 
     /**
-     * Suspicious file signatures (magic bytes).
+     * File signatures (magic bytes, as hex) that are blocked whatever the extension.
+     *
+     * Don't add ZIP (504B0304), PDF (25504446) or OLE (D0CF11E0) here: that blocks
+     * every PDF, EPUB and Office document, which clients need to send. Scanning
+     * those for malware is ClamAV's job.
      */
-    private const SUSPICIOUS_SIGNATURES = [
-        'MZ' => 'Executable file',
-        '4D5A' => 'DOS executable',
-        '504B0304' => 'ZIP archive (potential executable)',
-        'D0CF11E0' => 'Microsoft Office document (potential macro)',
-        '25504446' => 'PDF (potential malicious script)',
+    private const BLOCKED_SIGNATURES = [
+        '4D5A' => 'Windows program',
     ];
 
     /**
@@ -76,10 +76,10 @@ class FileSecurityService
 
         // Check file signature
         $signature = $this->getFileSignature($file->getRealPath());
-        if ($this->isSuspiciousSignature($signature)) {
+        if ($blockedType = $this->blockedSignatureType($signature)) {
             $violations[] = [
                 'type' => 'suspicious_signature',
-                'message' => "File contains suspicious signature: {$signature}",
+                'message' => "File type is not allowed: {$blockedType}",
                 'severity' => 'high'
             ];
         }
@@ -118,6 +118,18 @@ class FileSecurityService
             }
         }
 
+        if (! empty($violations)) {
+            Log::warning('Upload rejected by security checks', [
+                'original_name' => $file->getClientOriginalName(),
+                'mime_type' => $declaredMime,
+                'size' => $file->getSize(),
+                'violations' => array_map(
+                    fn (array $violation) => $violation['type'].': '.$violation['message'],
+                    $violations
+                ),
+            ]);
+        }
+
         return $violations;
     }
 
@@ -152,10 +164,10 @@ class FileSecurityService
 
         // Check file signature
         $signature = $this->getFileSignature($filePath);
-        if ($this->isSuspiciousSignature($signature)) {
+        if ($blockedType = $this->blockedSignatureType($signature)) {
             $violations[] = [
                 'type' => 'suspicious_signature',
-                'message' => "File contains suspicious signature: {$signature}",
+                'message' => "File type is not allowed: {$blockedType}",
                 'severity' => 'high'
             ];
         }
@@ -201,17 +213,17 @@ class FileSecurityService
     }
 
     /**
-     * Check if file signature is suspicious.
+     * Describe the blocked file type a signature belongs to, or null if it is allowed.
      */
-    private function isSuspiciousSignature(string $signature): bool
+    private function blockedSignatureType(string $signature): ?string
     {
-        foreach (self::SUSPICIOUS_SIGNATURES as $suspiciousSignature => $description) {
-            if (str_starts_with($signature, $suspiciousSignature)) {
-                return true;
+        foreach (self::BLOCKED_SIGNATURES as $blockedSignature => $description) {
+            if (str_starts_with($signature, $blockedSignature)) {
+                return $description;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

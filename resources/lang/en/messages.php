@@ -192,6 +192,8 @@
     'admin_batch_upload_subject' => '{0} No new files.|{1} New file uploaded by :userName to :app_name|[2,*] :count new files uploaded by :userName to :app_name',
     'admin_batch_upload_heading' => 'File Upload Notification',
     'admin_batch_upload_body_intro' => '{0} No new files were uploaded.|{1} :userName (:userEmail) has uploaded 1 new file.|[2,*] :userName (:userEmail) has uploaded :count new files.',
+    'admin_batch_upload_not_scanned_heading' => 'Not scanned for viruses.',
+    'admin_batch_upload_not_scanned_body' => '{1} Virus scanning is turned off, so this file has not been checked for malware. Only open it if you know the sender and were expecting it.|[2,*] Virus scanning is turned off, so these files have not been checked for malware. Only open them if you know the sender and were expecting them.',
     'uploaded_files_details' => 'Uploaded File Details',
     'file_label' => 'File',
     'file_name' => 'File name',
