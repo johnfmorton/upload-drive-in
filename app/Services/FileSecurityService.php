@@ -27,7 +27,22 @@ class FileSecurityService
         'asp', 'aspx', 'jsp', 'pl', 'py', 'rb', 'sh', 'ps1',
         'msi', 'deb', 'rpm', 'dmg', 'pkg', 'app',
         'shtml', 'htaccess', 'htpasswd',
+        'hta', 'lnk', 'wsf', 'vbe', 'jse',
     ];
+
+    /**
+     * Office formats that exist to carry macros.
+     */
+    private const MACRO_EXTENSIONS = [
+        'docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'pptm', 'potm', 'ppsm', 'ppam', 'sldm',
+    ];
+
+    /**
+     * ZIP-based formats. These must be readable as a ZIP, or they can't be checked.
+     */
+    private const ZIP_EXTENSIONS = ['zip', 'docx', 'xlsx', 'pptx', 'xlsb', 'epub', 'odt', 'ods', 'odp'];
+
+    private const MACRO_MESSAGE = 'Office files with macros are not allowed. Save a copy without macros (for example as .docx or .xlsx) and upload that instead.';
 
     /**
      * File signatures (magic bytes, as hex) that are blocked whatever the extension.
@@ -60,6 +75,12 @@ class FileSecurityService
                 'message' => "File extension '{$extension}' is not allowed for security reasons",
                 'severity' => 'high'
             ];
+        }
+
+        if (in_array($extension, self::MACRO_EXTENSIONS)) {
+            $violations[] = $this->macroViolation();
+        } elseif ($containerViolation = $this->inspectContainer($file->getRealPath(), $extension)) {
+            $violations[] = $containerViolation;
         }
 
         // Check MIME type consistency
@@ -224,6 +245,142 @@ class FileSecurityService
         }
 
         return null;
+    }
+
+    /**
+     * Look inside ZIP-based files (ZIP, DOCX, XLSX, EPUB...) and older Office files
+     * for programs and macros. Only names are read, plus the small
+     * Office content list, so ZIP bombs do no harm. ZIPs inside ZIPs are not opened.
+     */
+    private function inspectContainer(string $filePath, string $extension): ?array
+    {
+        $signature = $this->getFileSignature($filePath);
+
+        if (str_starts_with($signature, 'D0CF11E0')) {
+            // Older Office files keep macros in a stream with this name (UTF-16LE)
+            return $this->fileContains($filePath, mb_convert_encoding('_VBA_PROJECT', 'UTF-16LE'))
+                ? $this->macroViolation()
+                : null;
+        }
+
+        // Try every file, because a ZIP can have other data in front of it
+        $zip = new \ZipArchive;
+        if ($zip->open($filePath, \ZipArchive::RDONLY) !== true) {
+            return str_starts_with($signature, '504B0304') || in_array($extension, self::ZIP_EXTENSIONS)
+                ? $this->unreadableViolation()
+                : null;
+        }
+
+        try {
+            if ($violation = $this->inspectOfficeContentTypes($zip, $extension)) {
+                return $violation;
+            }
+
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $violation = $this->inspectZipEntry((string) $zip->getNameIndex($i), $extension);
+                if ($violation) {
+                    return $violation;
+                }
+            }
+        } finally {
+            $zip->close();
+        }
+
+        return null;
+    }
+
+    /**
+     * Office finds macros through this list of parts, whatever the part is called,
+     * so a renamed vbaProject.bin or an Excel 4 macro sheet still shows up here.
+     */
+    private function inspectOfficeContentTypes(\ZipArchive $zip, string $extension): ?array
+    {
+        $maxSize = 5 * 1024 * 1024;
+        $index = $zip->locateName('[Content_Types].xml', \ZipArchive::FL_NOCASE);
+        $stat = $index === false ? false : $zip->statIndex($index);
+        $contentTypes = $stat && $stat['size'] <= $maxSize ? $zip->getFromIndex($index, $maxSize) : false;
+
+        if ($contentTypes === false) {
+            $isOffice = $index !== false || in_array($extension, ['docx', 'xlsx', 'pptx', 'xlsb']);
+
+            return $isOffice ? $this->unreadableViolation() : null;
+        }
+
+        // Removing null bytes makes this work for UTF-16 files too
+        return preg_match('/macroEnabled|vbaProject|macrosheet/i', str_replace("\0", '', $contentTypes))
+            ? $this->macroViolation()
+            : null;
+    }
+
+    private function inspectZipEntry(string $entryName, string $archiveExtension): ?array
+    {
+        $path = strtolower(str_replace('\\', '/', $entryName));
+        // Windows ignores trailing dots and spaces, so "setup.exe." still runs
+        $name = rtrim(basename($path), '. ');
+        $extension = pathinfo($name, PATHINFO_EXTENSION);
+
+        if ($name === 'vbaproject.bin' || in_array($extension, self::MACRO_EXTENSIONS)) {
+            return $this->macroViolation();
+        }
+
+        // E-books may contain JavaScript, which only runs inside the reader
+        if ($archiveExtension === 'epub' && $extension === 'js') {
+            return null;
+        }
+
+        // A Mac program is a folder, so also look for "Name.app/" in the path
+        if (in_array($extension, self::DANGEROUS_EXTENSIONS) || str_contains($path, '.app/')) {
+            $shownName = mb_strimwidth(mb_scrub(basename(str_replace('\\', '/', $entryName))), 0, 80, '...');
+
+            return [
+                'type' => 'dangerous_archive_content',
+                'message' => "Files that contain programs or scripts are not allowed. Remove '{$shownName}' and upload it again.",
+                'severity' => 'high',
+            ];
+        }
+
+        return null;
+    }
+
+    private function unreadableViolation(): array
+    {
+        return [
+            'type' => 'unreadable_archive',
+            'message' => 'This file is damaged or incomplete, so it could not be checked. Create it again and retry the upload.',
+            'severity' => 'medium',
+        ];
+    }
+
+    private function macroViolation(): array
+    {
+        return [
+            'type' => 'office_macro',
+            'message' => self::MACRO_MESSAGE,
+            'severity' => 'high',
+        ];
+    }
+
+    /**
+     * Search a file of any size without loading it into memory.
+     */
+    private function fileContains(string $filePath, string $needle): bool
+    {
+        $handle = fopen($filePath, 'rb');
+        if (! $handle) {
+            return false;
+        }
+
+        $tail = '';
+        $found = false;
+        while (! $found && ! feof($handle)) {
+            $block = $tail.fread($handle, 1024 * 1024);
+            $found = str_contains($block, $needle);
+            // Keep the end, in case the text is split between two blocks
+            $tail = substr($block, -(strlen($needle) - 1));
+        }
+        fclose($handle);
+
+        return $found;
     }
 
     /**
