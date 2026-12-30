@@ -249,8 +249,8 @@ class FileSecurityService
 
     /**
      * Look inside ZIP-based files (ZIP, DOCX, XLSX, EPUB...) and older Office files
-     * for programs and macros. Only names are read, so nothing is unpacked and ZIP
-     * bombs do no harm. ZIPs inside ZIPs are not opened.
+     * for programs and macros. Only names are read, plus the small
+     * Office content list, so ZIP bombs do no harm. ZIPs inside ZIPs are not opened.
      */
     private function inspectContainer(string $filePath, string $extension): ?array
     {
@@ -266,14 +266,16 @@ class FileSecurityService
         // Try every file, because a ZIP can have other data in front of it
         $zip = new \ZipArchive;
         if ($zip->open($filePath, \ZipArchive::RDONLY) !== true) {
-            return str_starts_with($signature, '504B0304') || in_array($extension, self::ZIP_EXTENSIONS) ? [
-                'type' => 'unreadable_archive',
-                'message' => 'This file is damaged or incomplete, so it could not be checked. Create it again and retry the upload.',
-                'severity' => 'medium',
-            ] : null;
+            return str_starts_with($signature, '504B0304') || in_array($extension, self::ZIP_EXTENSIONS)
+                ? $this->unreadableViolation()
+                : null;
         }
 
         try {
+            if ($violation = $this->inspectOfficeContentTypes($zip, $extension)) {
+                return $violation;
+            }
+
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $violation = $this->inspectZipEntry((string) $zip->getNameIndex($i), $extension);
                 if ($violation) {
@@ -285,6 +287,29 @@ class FileSecurityService
         }
 
         return null;
+    }
+
+    /**
+     * Office finds macros through this list of parts, whatever the part is called,
+     * so a renamed vbaProject.bin or an Excel 4 macro sheet still shows up here.
+     */
+    private function inspectOfficeContentTypes(\ZipArchive $zip, string $extension): ?array
+    {
+        $maxSize = 5 * 1024 * 1024;
+        $index = $zip->locateName('[Content_Types].xml', \ZipArchive::FL_NOCASE);
+        $stat = $index === false ? false : $zip->statIndex($index);
+        $contentTypes = $stat && $stat['size'] <= $maxSize ? $zip->getFromIndex($index, $maxSize) : false;
+
+        if ($contentTypes === false) {
+            $isOffice = $index !== false || in_array($extension, ['docx', 'xlsx', 'pptx', 'xlsb']);
+
+            return $isOffice ? $this->unreadableViolation() : null;
+        }
+
+        // Removing null bytes makes this work for UTF-16 files too
+        return preg_match('/macroEnabled|vbaProject|macrosheet/i', str_replace("\0", '', $contentTypes))
+            ? $this->macroViolation()
+            : null;
     }
 
     private function inspectZipEntry(string $entryName, string $archiveExtension): ?array
@@ -315,6 +340,15 @@ class FileSecurityService
         }
 
         return null;
+    }
+
+    private function unreadableViolation(): array
+    {
+        return [
+            'type' => 'unreadable_archive',
+            'message' => 'This file is damaged or incomplete, so it could not be checked. Create it again and retry the upload.',
+            'severity' => 'medium',
+        ];
     }
 
     private function macroViolation(): array
