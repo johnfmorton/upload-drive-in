@@ -8,14 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- Resolved all 46 advisories that `composer audit` reported in 15 PHP packages, all published after the 1.3.1 release or not yet flagged by Dependabot. It now reports none
+  - `symfony/http-foundation` 7.4.28 fixes crafted multipart requests that could make an uploaded file point to any file on the server (CVE-2026-149603), changes to signed URLs (CVE-2026-149628) and spoofed client IPs behind a trusted proxy
+  - `laravel/framework` 12.75.0 → 12.78.0 fixes unvalidated `X-Forwarded-Prefix` values in generated and password reset links, an open redirect bypass and operator injection in some query methods
+  - `egulias/email-validator` 4.0.7, `symfony/mailer` 7.4.28 and `symfony/mime` 7.4.28 fix SMTP command injection and several slow-parsing problems with crafted addresses and headers
+  - `guzzlehttp/guzzle`, `league/commonmark`, `mtdowling/jmespath.php`, `nesbot/carbon`, `nette/utils`, `laravel/pint` and the other Symfony components are also updated to patched versions
 - Resolved all 21 open npm Dependabot alerts in build and test tooling; `npm audit` now reports no vulnerabilities. None of these packages ship to users
   - `tar` (16 high, 1 medium; extraction escapes and parser issues) is removed: Tailwind 4.1.18's `@tailwindcss/oxide` no longer depends on it
   - `cross-spawn` 7.0.6 → 7.1.2 fixes a critical command injection that only affects Windows (used by Jest)
-  - `minimatch` 11.0.3 → 11.0.10 and `glob` 14.0.3 → 14.0.7 fix a quadratic pattern compile, an `escape()` mismatch and a missing brace-expansion limit (used by Jest)
+  - `minimatch` 11.0.3 → 11.0.31 and `glob` 14.0.3 → 14.0.7 fix a quadratic pattern compile, an `escape()` mismatch and a missing brace-expansion limit (used by Jest)
 
 ### Changed
+- `predis/predis` is now `^3.9` (was `^2.3`), because no 2.x release fixes its advisories. Only installs that use Redis with `REDIS_CLIENT=predis` are affected
 - Tailwind CSS (`tailwindcss`, `@tailwindcss/vite`, `@tailwindcss/postcss`) is pinned to `~4.1.18`. Tailwind 4.2 and later need Node 20+, and the DDEV environment runs Node 18. The main CSS bundle grows by 472 bytes (0.3%)
-- The `minimatch` and `glob` overrides in `package.json` now require the patched versions (`^11.0.10`, `^14.0.7`)
+- The `minimatch` and `glob` overrides in `package.json` now require the patched versions (`^11.0.31`, `^14.0.7`)
 - The DDEV environment now uses Node 22 instead of Node 18, which reached end of life in April 2025. This clears the npm engine warnings from the patched `minimatch` and its dependencies
 
 ## [1.3.1] - 2026-12-03
